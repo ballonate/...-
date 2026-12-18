@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "ParentProfile": {
+      "title": "ParentProfile",
+      "description": "Parent workspace settings including active language and reference location.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "activeLanguageId": { "type": "string", "maxLength": 64 },
+        "parentLat": { "type": "number" },
+        "parentLng": { "type": "number" },
+        "parentLocationLabel": { "type": "string", "maxLength": 120 },
+        "notificationsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "activeLanguageId", "parentLat", "parentLng", "updatedAt"]
+    },
+    "ChildDevice": {
+      "title": "ChildDevice",
+      "description": "A paired child device managed by the parent.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 60 },
+        "deviceModel": { "type": "string", "maxLength": 80 },
+        "age": { "type": "number" },
+        "avatarUrl": { "type": "string", "maxLength": 300 },
+        "batteryPercent": { "type": "number" },
+        "isOnline": { "type": "boolean" },
+        "screenPaused": { "type": "boolean" },
+        "screenMode": { "type": "string", "enum": ["live", "indirect", "off"] },
+        "activeAppName": { "type": "string", "maxLength": 80 },
+        "locationLabel": { "type": "string", "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "safeZoneRadiusMeters": { "type": "number" },
+        "dailyLimitMinutes": { "type": "number" },
+        "parentMessage": { "type": "string", "maxLength": 240 },
+        "lastSeenText": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "deviceModel",
+        "isOnline",
+        "screenPaused",
+        "screenMode",
+        "lat",
+        "lng",
+        "safeZoneRadiusMeters",
+        "dailyLimitMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChildApp": {
+      "title": "ChildApp",
+      "description": "Installed application with daily usage minutes and parental controls.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "enum": ["education", "video", "games", "social"] },
+        "usedMinutes": { "type": "number" },
+        "limitMinutes": { "type": "number" },
+        "isLocked": { "type": "boolean" },
+        "scheduleLabel": { "type": "string", "maxLength": 80 },
+        "colorHex": { "type": "string", "maxLength": 16 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "deviceId", "name", "category", "usedMinutes", "limitMinutes", "isLocked", "updatedAt"]
+    },
+    "PairingRequest": {
+      "title": "PairingRequest",
+      "description": "Private 6-digit pairing code and parent approval status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 6, "minLength": 6, "pattern": "^[0-9]{6}$" },
+        "childName": { "type": "string", "maxLength": 60 },
+        "deviceModel": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["draft", "pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "childName", "deviceModel", "status", "createdAt", "updatedAt"]
+    },
+    "AlertItem": {
+      "title": "AlertItem",
+      "description": "Instant alert delivered to the parent control dashboard.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["pairing", "time", "distance", "screen"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "title": { "type": "string", "maxLength": 100 },
+        "message": { "type": "string", "maxLength": 280 },
+        "childName": { "type": "string", "maxLength": 60 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "severity", "title", "message", "isRead", "createdAt"]
+    },
+    "LanguagePack": {
+      "title": "LanguagePack",
+      "description": "Custom user-editable language dictionary for the interface.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 60 },
+        "direction": { "type": "string", "enum": ["rtl", "ltr"] },
+        "entries": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "direction", "entries", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{parentId}": {
+      "schema": { "$ref": "#/entities/ParentProfile" },
+      "description": "Parent profile settings and reference location."
+    },
+    "/users/{parentId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/ChildDevice" },
+      "description": "Child devices linked to the parent."
+    },
+    "/users/{parentId}/devices/{deviceId}/apps/{appId}": {
+      "schema": { "$ref": "#/entities/ChildApp" },
+      "description": "Applications and time limits on each child device."
+    },
+    "/users/{parentId}/pairingRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PairingRequest" },
+      "description": "One-time pairing codes and parent approval requests."
+    },
+    "/users/{parentId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertItem" },
+      "description": "Instant safety, pairing, screen, and app time alerts."
+    },
+    "/users/{parentId}/languagePacks/{packId}": {
+      "schema": { "$ref": "#/entities/LanguagePack" },
+      "description": "Custom language packs authored by the parent."
+    }
+  }
+}

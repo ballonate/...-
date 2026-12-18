@@ -1,0 +1,8 @@
+{
+  "name": "Keto Cheto ",
+  "description": "لوحة تحكم أبوية ذكية لإدارة أجهزة الأطفال عن بُعد عبر رمز اقتران آمن وموافقة أبوية، مع عرض الشاشة المباشر وغير المباشر، وتوقيت التطبيقات، ومتابعة المسافة والموقع، ومحرر لغة خاصة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

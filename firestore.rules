@@ -1,0 +1,255 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(parentId) {
+      return isSignedIn() && request.auth.uid == parentId;
+    }
+
+    function isVerifiedOwner(parentId) {
+      return isVerified() && request.auth.uid == parentId;
+    }
+
+    // Entity validation blueprints
+    function isValidParentProfile(data, parentId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'activeLanguageId', 'parentLat', 'parentLng', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'activeLanguageId', 'parentLat', 'parentLng', 'parentLocationLabel', 'notificationsEnabled', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == parentId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.activeLanguageId is string && data.activeLanguageId.size() >= 1 && data.activeLanguageId.size() <= 64
+        && data.parentLat is number && data.parentLat >= -90 && data.parentLat <= 90
+        && data.parentLng is number && data.parentLng >= -180 && data.parentLng <= 180
+        && (!('parentLocationLabel' in data) || (data.parentLocationLabel is string && data.parentLocationLabel.size() <= 120))
+        && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChildDevice(data, parentId) {
+      return data.keys().hasAll(['ownerId', 'name', 'deviceModel', 'isOnline', 'screenPaused', 'screenMode', 'lat', 'lng', 'safeZoneRadiusMeters', 'dailyLimitMinutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'deviceModel', 'age', 'avatarUrl', 'batteryPercent',
+          'isOnline', 'screenPaused', 'screenMode', 'activeAppName', 'locationLabel',
+          'lat', 'lng', 'safeZoneRadiusMeters', 'dailyLimitMinutes', 'parentMessage',
+          'lastSeenText', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == parentId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80
+        && (!('age' in data) || (data.age is number && data.age >= 1 && data.age <= 20))
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 300))
+        && (!('batteryPercent' in data) || (data.batteryPercent is number && data.batteryPercent >= 0 && data.batteryPercent <= 100))
+        && data.isOnline is bool
+        && data.screenPaused is bool
+        && data.screenMode in ['live', 'indirect', 'off']
+        && (!('activeAppName' in data) || (data.activeAppName is string && data.activeAppName.size() <= 80))
+        && (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() <= 120))
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.safeZoneRadiusMeters is number && data.safeZoneRadiusMeters >= 50 && data.safeZoneRadiusMeters <= 50000
+        && data.dailyLimitMinutes is number && data.dailyLimitMinutes >= 15 && data.dailyLimitMinutes <= 960
+        && (!('parentMessage' in data) || (data.parentMessage is string && data.parentMessage.size() <= 240))
+        && (!('lastSeenText' in data) || (data.lastSeenText is string && data.lastSeenText.size() <= 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChildApp(data, parentId, deviceId) {
+      return data.keys().hasAll(['ownerId', 'deviceId', 'name', 'category', 'usedMinutes', 'limitMinutes', 'isLocked', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'deviceId', 'name', 'category', 'usedMinutes', 'limitMinutes', 'isLocked', 'scheduleLabel', 'colorHex', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == parentId
+        && data.deviceId is string && data.deviceId == deviceId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.category in ['education', 'video', 'games', 'social']
+        && data.usedMinutes is number && data.usedMinutes >= 0 && data.usedMinutes <= 1440
+        && data.limitMinutes is number && data.limitMinutes >= 0 && data.limitMinutes <= 1440
+        && data.isLocked is bool
+        && (!('scheduleLabel' in data) || (data.scheduleLabel is string && data.scheduleLabel.size() <= 80))
+        && (!('colorHex' in data) || (data.colorHex is string && data.colorHex.size() <= 16))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPairingRequest(data, parentId) {
+      return data.keys().hasAll(['ownerId', 'code', 'childName', 'deviceModel', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'code', 'childName', 'deviceModel', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == parentId
+        && data.code is string && data.code.size() == 6 && data.code.matches('^[0-9]{6}$')
+        && data.childName is string && data.childName.size() >= 1 && data.childName.size() <= 60
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80
+        && data.status in ['draft', 'pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertItem(data, parentId) {
+      return data.keys().hasAll(['ownerId', 'type', 'severity', 'title', 'message', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'severity', 'title', 'message', 'childName', 'isRead', 'createdAt'])
+        && data.ownerId is string && data.ownerId == parentId
+        && data.type in ['pairing', 'time', 'distance', 'screen']
+        && data.severity in ['info', 'warning', 'critical']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 280
+        && (!('childName' in data) || (data.childName is string && data.childName.size() <= 60))
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLanguagePack(data, parentId) {
+      return data.keys().hasAll(['ownerId', 'name', 'direction', 'entries', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'direction', 'entries', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == parentId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.direction in ['rtl', 'ltr']
+        && data.entries is map && data.entries.size() <= 300
+        && data.updatedAt is timestamp;
+    }
+
+    // Parent root profile
+    match /users/{parentId} {
+      allow get: if isValidId(parentId) && isOwner(parentId);
+      allow list: if false;
+      allow create: if isValidId(parentId)
+        && isVerifiedOwner(parentId)
+        && isValidParentProfile(incoming(), parentId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(parentId)
+        && isVerifiedOwner(parentId)
+        && isValidParentProfile(incoming(), parentId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'activeLanguageId', 'parentLat', 'parentLng',
+          'parentLocationLabel', 'notificationsEnabled', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // Child devices subcollection
+      match /devices/{deviceId} {
+        allow get: if isValidId(parentId) && isValidId(deviceId) && isOwner(parentId);
+        allow list: if isOwner(parentId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(parentId) && isValidId(deviceId)
+          && isVerifiedOwner(parentId)
+          && isValidChildDevice(incoming(), parentId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(parentId) && isValidId(deviceId)
+          && isVerifiedOwner(parentId)
+          && isValidChildDevice(incoming(), parentId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'deviceModel', 'age', 'avatarUrl', 'batteryPercent',
+            'isOnline', 'screenPaused', 'screenMode', 'activeAppName', 'locationLabel',
+            'lat', 'lng', 'safeZoneRadiusMeters', 'dailyLimitMinutes', 'parentMessage',
+            'lastSeenText', 'updatedAt'
+          ]);
+        allow delete: if isValidId(parentId) && isValidId(deviceId) && isVerifiedOwner(parentId);
+
+        // Child device apps subcollection (Master Gate checks parent device existence)
+        match /apps/{appId} {
+          allow get: if isValidId(parentId) && isValidId(deviceId) && isValidId(appId)
+            && isOwner(parentId)
+            && get(/databases/$(database)/documents/users/$(parentId)/devices/$(deviceId)).data.ownerId == request.auth.uid;
+          allow list: if isOwner(parentId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isValidId(parentId) && isValidId(deviceId) && isValidId(appId)
+            && isVerifiedOwner(parentId)
+            && isValidChildApp(incoming(), parentId, deviceId)
+            && incoming().updatedAt == request.time
+            && get(/databases/$(database)/documents/users/$(parentId)/devices/$(deviceId)).data.ownerId == request.auth.uid;
+          allow update: if isValidId(parentId) && isValidId(deviceId) && isValidId(appId)
+            && isVerifiedOwner(parentId)
+            && isValidChildApp(incoming(), parentId, deviceId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().deviceId == existing().deviceId
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'usedMinutes', 'limitMinutes', 'isLocked', 'scheduleLabel', 'updatedAt'
+            ])
+            && get(/databases/$(database)/documents/users/$(parentId)/devices/$(deviceId)).data.ownerId == request.auth.uid;
+          allow delete: if isValidId(parentId) && isValidId(deviceId) && isValidId(appId)
+            && isVerifiedOwner(parentId)
+            && get(/databases/$(database)/documents/users/$(parentId)/devices/$(deviceId)).data.ownerId == request.auth.uid;
+        }
+      }
+
+      // Pairing requests
+      match /pairingRequests/{requestId} {
+        allow get: if isValidId(parentId) && isValidId(requestId) && isOwner(parentId);
+        allow list: if isOwner(parentId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(parentId) && isValidId(requestId)
+          && isVerifiedOwner(parentId)
+          && isValidPairingRequest(incoming(), parentId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(parentId) && isValidId(requestId)
+          && isVerifiedOwner(parentId)
+          && isValidPairingRequest(incoming(), parentId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (existing().status in ['draft', 'pending'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['childName', 'deviceModel', 'status', 'updatedAt']);
+        allow delete: if isValidId(parentId) && isValidId(requestId) && isVerifiedOwner(parentId);
+      }
+
+      // Alerts feed
+      match /alerts/{alertId} {
+        allow get: if isValidId(parentId) && isValidId(alertId) && isOwner(parentId);
+        allow list: if isOwner(parentId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(parentId) && isValidId(alertId)
+          && isVerifiedOwner(parentId)
+          && isValidAlertItem(incoming(), parentId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(parentId) && isValidId(alertId)
+          && isVerifiedOwner(parentId)
+          && isValidAlertItem(incoming(), parentId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        allow delete: if isValidId(parentId) && isValidId(alertId) && isVerifiedOwner(parentId);
+      }
+
+      // Custom language packs
+      match /languagePacks/{packId} {
+        allow get: if isValidId(parentId) && isValidId(packId) && isOwner(parentId);
+        allow list: if isOwner(parentId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(parentId) && isValidId(packId)
+          && isVerifiedOwner(parentId)
+          && isValidLanguagePack(incoming(), parentId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(parentId) && isValidId(packId)
+          && isVerifiedOwner(parentId)
+          && isValidLanguagePack(incoming(), parentId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'direction', 'entries', 'updatedAt']);
+        allow delete: if isValidId(parentId) && isValidId(packId) && isVerifiedOwner(parentId);
+      }
+    }
+  }
+}
